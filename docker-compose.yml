@@ -1,0 +1,83 @@
+services:
+  # ── PostgreSQL Data Warehouse ──────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: university_dw
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: university_dw
+      POSTGRES_USER: dw_admin
+      POSTGRES_PASSWORD: dw_secret_2024
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dw_admin -d university_dw"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── pgAdmin (optional web UI) ──────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: university_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@university.edu
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Web Dashboard ──────────────────────────────────────────
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: university_web
+    restart: unless-stopped
+    environment:
+      DW_HOST: postgres
+      DW_PORT: 5432
+      DW_NAME: university_dw
+      DW_USER: dw_admin
+      DW_PASSWORD: dw_secret_2024
+    ports:
+      - "8050:8050"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── ETL / Data Lake Connector ──────────────────────────────
+  etl:
+    build:
+      context: ./etl
+      dockerfile: Dockerfile
+    container_name: university_etl
+    restart: unless-stopped
+    environment:
+      # PostgreSQL connection
+      DW_HOST: postgres
+      DW_PORT: 5432
+      DW_NAME: university_dw
+      DW_USER: dw_admin
+      DW_PASSWORD: dw_secret_2024
+      # Data Lake API connection
+      DATALAKE_API_URL: http://host.docker.internal:8001
+      DATALAKE_USER: admin
+      DATALAKE_PASSWORD: admin
+      # ETL schedule (cron expression: every 6 hours)
+      ETL_SCHEDULE: "0 */6 * * *"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pgdata:
+    driver: local

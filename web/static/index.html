@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>University Data Warehouse</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #334155;
+  --border: #475569;
+  --text: #f1f5f9;
+  --text2: #94a3b8;
+  --primary: #3b82f6;
+  --primary-light: #60a5fa;
+  --green: #22c55e;
+  --yellow: #eab308;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --cyan: #06b6d4;
+  --orange: #f97316;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── Sidebar ── */
+.layout { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 240px; background: var(--surface); border-right: 1px solid var(--border);
+  padding: 24px 0; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; z-index: 100;
+}
+.sidebar-brand { padding: 0 20px 24px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.sidebar-brand h1 { font-size: 16px; font-weight: 700; color: var(--primary-light); }
+.sidebar-brand p { font-size: 11px; color: var(--text2); margin-top: 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 20px; cursor: pointer;
+  color: var(--text2); font-size: 13px; font-weight: 500; transition: all .15s;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: var(--primary); color: #fff; }
+.nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+.nav-section { padding: 16px 20px 6px; font-size: 10px; text-transform: uppercase; color: var(--text2); letter-spacing: 1px; font-weight: 600; }
+
+/* ── Main ── */
+.main { margin-left: 240px; flex: 1; padding: 28px 32px; }
+.page { display: none; }
+.page.active { display: block; }
+.page-title { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
+
+/* ── KPI Cards ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 20px; position: relative; overflow: hidden;
+}
+.kpi-card .kpi-label { font-size: 12px; color: var(--text2); font-weight: 500; text-transform: uppercase; letter-spacing: .5px; }
+.kpi-card .kpi-value { font-size: 28px; font-weight: 700; margin-top: 8px; }
+.kpi-card .kpi-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.kpi-card.blue::before { background: var(--primary); }
+.kpi-card.green::before { background: var(--green); }
+.kpi-card.purple::before { background: var(--purple); }
+.kpi-card.cyan::before { background: var(--cyan); }
+.kpi-card.yellow::before { background: var(--yellow); }
+.kpi-card.orange::before { background: var(--orange); }
+.kpi-card.red::before { background: var(--red); }
+
+/* ── Charts Grid ── */
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; margin-bottom: 28px; }
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+}
+.chart-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; color: var(--text2); }
+.chart-card canvas { max-height: 280px; }
+
+/* ── Tables ── */
+.table-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; margin-bottom: 24px;
+}
+.table-header { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+.table-header h3 { font-size: 14px; font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: var(--surface2); padding: 10px 16px; text-align: left; font-weight: 600; color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; position: sticky; top: 0; }
+td { padding: 10px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tr:hover td { background: rgba(59,130,246,0.05); }
+.badge {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+}
+.badge.passed, .badge.active, .badge.paid { background: rgba(34,197,94,0.15); color: var(--green); }
+.badge.failed, .badge.suspended, .badge.overdue { background: rgba(239,68,68,0.15); color: var(--red); }
+.badge.enrolled, .badge.pending { background: rgba(234,179,8,0.15); color: var(--yellow); }
+.badge.graduated { background: rgba(59,130,246,0.15); color: var(--primary-light); }
+.badge.withdrawn, .badge.partial { background: rgba(148,163,184,0.15); color: var(--text2); }
+
+/* ── Search / Filters ── */
+.filters { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+.filters input, .filters select {
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 14px;
+  border-radius: 8px; font-size: 13px; font-family: inherit; outline: none;
+}
+.filters input:focus, .filters select:focus { border-color: var(--primary); }
+.filters input { width: 260px; }
+.btn {
+  background: var(--primary); color: #fff; border: none; padding: 8px 18px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.btn:hover { background: var(--primary-light); }
+
+/* ── SQL Explorer ── */
+.sql-area {
+  width: 100%; min-height: 120px; background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: 14px; border-radius: 10px; font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 13px; resize: vertical; outline: none;
+}
+.sql-area:focus { border-color: var(--primary); }
+.sql-result { margin-top: 16px; }
+.sql-error { color: var(--red); background: rgba(239,68,68,0.1); padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
+.sql-info { color: var(--text2); font-size: 12px; margin-top: 8px; }
+
+/* ── Student Detail Modal ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200;
+  justify-content: center; align-items: start; padding: 40px 20px; overflow-y: auto;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  width: 100%; max-width: 900px; padding: 28px; position: relative;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px; background: none; border: none; color: var(--text2);
+  font-size: 24px; cursor: pointer; line-height: 1;
+}
+.modal-close:hover { color: var(--text); }
+.modal h2 { font-size: 20px; margin-bottom: 20px; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 24px; }
+.detail-grid .dl { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; }
+.detail-grid .dv { font-size: 14px; font-weight: 500; margin-top: 2px; }
+.tab-bar { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.tab-btn {
+  padding: 10px 20px; background: none; border: none; color: var(--text2); font-size: 13px;
+  font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; font-family: inherit;
+}
+.tab-btn.active { color: var(--primary-light); border-bottom-color: var(--primary); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+@media (max-width: 768px) {
+  .sidebar { width: 56px; }
+  .sidebar-brand h1, .sidebar-brand p, .nav-item span, .nav-section { display: none; }
+  .main { margin-left: 56px; padding: 16px; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <h1>University DW</h1>
+      <p>Data Warehouse Dashboard</p>
+    </div>
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item active" data-page="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Dashboard</span>
+    </div>
+    <div class="nav-section">Data</div>
+    <div class="nav-item" data-page="students">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Students</span>
+    </div>
+    <div class="nav-item" data-page="professors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Professors</span>
+    </div>
+    <div class="nav-item" data-page="courses">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span>Courses</span>
+    </div>
+    <div class="nav-item" data-page="enrollments">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+      <span>Enrollments</span>
+    </div>
+    <div class="nav-item" data-page="financial">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      <span>Financial</span>
+    </div>
+    <div class="nav-item" data-page="research">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Research</span>
+    </div>
+    <div class="nav-section">Tools</div>
+    <div class="nav-item" data-page="sql">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>SQL Explorer</span>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main">
+
+    <!-- Dashboard Page -->
+    <div class="page active" id="page-dashboard">
+      <h2 class="page-title">Dashboard</h2>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="charts-grid">
+        <div class="chart-card"><h3>Student Status Distribution</h3><canvas id="chart-status"></canvas></div>
+        <div class="chart-card"><h3>Gender Distribution</h3><canvas id="chart-gender"></canvas></div>
+        <div class="chart-card"><h3>Grade Distribution</h3><canvas id="chart-grades"></canvas></div>
+        <div class="chart-card"><h3>Payment Status</h3><canvas id="chart-payments"></canvas></div>
+        <div class="chart-card"><h3>Research Output by Type</h3><canvas id="chart-research"></canvas></div>
+        <div class="chart-card"><h3>Enrollment by Faculty</h3><canvas id="chart-faculty"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Students Page -->
+    <div class="page" id="page-students">
+      <h2 class="page-title">Students</h2>
+      <div class="filters">
+        <input type="text" id="student-search" placeholder="Search by name or code...">
+        <select id="student-status-filter">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="graduated">Graduated</option>
+          <option value="suspended">Suspended</option>
+          <option value="withdrawn">Withdrawn</option>
+        </select>
+        <button class="btn" onclick="loadStudents()">Search</button>
+      </div>
+      <div class="table-card">
+        <div class="table-wrap"><table id="students-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Professors Page -->
+    <div class="page" id="page-professors">
+      <h2 class="page-title">Professors</h2>
+      <div class="table-card">
+        <div class="table-wrap"><table id="professors-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Courses Page -->
+    <div class="page" id="page-courses">
+      <h2 class="page-title">Courses</h2>
+      <div class="table-card">
+        <div class="table-wrap"><table id="courses-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Enrollments Page -->
+    <div class="page" id="page-enrollments">
+      <h2 class="page-title">Enrollments</h2>
+      <div class="filters">
+        <select id="enr-semester"><option value="">All Semesters</option></select>
+        <select id="enr-status">
+          <option value="">All Statuses</option>
+          <option value="passed">Passed</option>
+          <option value="failed">Failed</option>
+          <option value="enrolled">Enrolled</option>
+        </select>
+        <button class="btn" onclick="loadEnrollments()">Filter</button>
+      </div>
+      <div class="table-card">
+        <div class="table-wrap"><table id="enrollments-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Financial Page -->
+    <div class="page" id="page-financial">
+      <h2 class="page-title">Financial Summary</h2>
+      <div class="table-card">
+        <div class="table-wrap"><table id="financial-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Research Page -->
+    <div class="page" id="page-research">
+      <h2 class="page-title">Research Productivity</h2>
+      <div class="table-card">
+        <div class="table-wrap"><table id="research-table"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- SQL Explorer Page -->
+    <div class="page" id="page-sql">
+      <h2 class="page-title">SQL Explorer</h2>
+      <textarea class="sql-area" id="sql-input" placeholder="SELECT * FROM dim_student LIMIT 10;">SELECT * FROM vw_university_kpis;</textarea>
+      <div style="margin-top: 12px; display: flex; gap: 12px; align-items: center;">
+        <button class="btn" onclick="runSQL()">Run Query</button>
+        <span class="sql-info" id="sql-info"></span>
+      </div>
+      <div class="sql-result" id="sql-result"></div>
+      <div style="margin-top: 20px;">
+        <p style="font-size: 12px; color: var(--text2); margin-bottom: 8px;">Quick queries:</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL('SELECT * FROM vw_university_kpis;')">KPIs</button>
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL('SELECT * FROM vw_department_performance ORDER BY pass_rate DESC;')">Dept Performance</button>
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL('SELECT * FROM vw_student_progress ORDER BY gpa DESC LIMIT 20;')">Top Students</button>
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL('SELECT * FROM vw_financial_summary;')">Financial</button>
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL('SELECT * FROM vw_enrollment_details LIMIT 30;')">Enrollments</button>
+          <button class="btn" style="font-size:11px;padding:6px 12px;background:var(--surface2)" onclick="setSQL(`SELECT s.student_code, s.first_name || ' ' || s.last_name as name,\n       e.final_grade, e.attendance_pct, c.course_name\nFROM fact_enrollment e\nJOIN dim_student s ON e.student_id = s.student_id\nJOIN dim_course c ON e.course_id = c.course_id\nWHERE e.final_grade < 3.0 AND e.attendance_pct < 80\nORDER BY e.final_grade;`)">At-Risk Students</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Student Detail Modal -->
+<div class="modal-overlay" id="student-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const charts = {};
+const COLORS = ['#3b82f6','#22c55e','#eab308','#ef4444','#a855f7','#06b6d4','#f97316','#ec4899','#14b8a6','#6366f1'];
+
+// ── Navigation ──
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    item.classList.add('active');
+    const page = item.dataset.page;
+    document.getElementById('page-' + page).classList.add('active');
+    loadPage(page);
+  });
+});
+
+const loaded = {};
+function loadPage(page) {
+  if (loaded[page]) return;
+  loaded[page] = true;
+  const loaders = {
+    dashboard: loadDashboard,
+    students: loadStudents,
+    professors: loadProfessors,
+    courses: loadCourses,
+    enrollments: () => { loadSemesters(); loadEnrollments(); },
+    financial: loadFinancial,
+    research: loadResearch,
+  };
+  if (loaders[page]) loaders[page]();
+}
+
+// ── Helpers ──
+async function api(path) {
+  const res = await fetch(API + path);
+  return res.json();
+}
+async function apiPost(path, body) {
+  const res = await fetch(API + path, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  return res.json();
+}
+
+function badge(val) {
+  const v = (val || '').toLowerCase();
+  return `<span class="badge ${v}">${val}</span>`;
+}
+function num(v, dec=0) {
+  if (v == null) return '-';
+  return Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function money(v) {
+  if (v == null) return '-';
+  return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function buildTable(tableId, headers, rows) {
+  const table = document.getElementById(tableId);
+  table.querySelector('thead').innerHTML = '<tr>' + headers.map(h => `<th>${h.label}</th>`).join('') + '</tr>';
+  table.querySelector('tbody').innerHTML = rows.map(r =>
+    '<tr>' + headers.map(h => `<td>${h.render ? h.render(r) : (r[h.key] ?? '-')}</td>`).join('') + '</tr>'
+  ).join('');
+}
+
+function makeChart(id, type, labels, datasets, opts = {}) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { size: 11 } } },
+      },
+      scales: type === 'bar' ? {
+        x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(71,85,105,0.3)' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(71,85,105,0.3)' } }
+      } : undefined,
+      ...opts
+    }
+  });
+}
+
+// ── Dashboard ──
+async function loadDashboard() {
+  const kpis = await api('/api/kpis');
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = `
+    <div class="kpi-card blue"><div class="kpi-label">Active Students</div><div class="kpi-value">${num(kpis.students)}</div><div class="kpi-sub">${num(kpis.graduated)} graduated</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Professors</div><div class="kpi-value">${num(kpis.professors)}</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Programs</div><div class="kpi-value">${num(kpis.programs)}</div><div class="kpi-sub">${num(kpis.courses)} courses</div></div>
+    <div class="kpi-card cyan"><div class="kpi-label">Enrollments</div><div class="kpi-value">${num(kpis.enrollments)}</div></div>
+    <div class="kpi-card yellow"><div class="kpi-label">Avg Grade</div><div class="kpi-value">${num(kpis.avg_grade, 2)}</div><div class="kpi-sub">/ 5.00</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Pass Rate</div><div class="kpi-value">${num(kpis.pass_rate, 1)}%</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">Total Revenue</div><div class="kpi-value">${money(kpis.total_revenue)}</div><div class="kpi-sub">${money(kpis.total_collected)} collected</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Scholarships</div><div class="kpi-value">${money(kpis.total_scholarships)}</div></div>
+  `;
+
+  // Charts
+  const [statusData, genderData, gradeData, payData, researchData, facultyData] = await Promise.all([
+    api('/api/charts/student-status'),
+    api('/api/charts/gender'),
+    api('/api/charts/grade-distribution'),
+    api('/api/charts/payment-status'),
+    api('/api/charts/research-by-type'),
+    api('/api/charts/enrollment-by-faculty'),
+  ]);
+
+  makeChart('chart-status', 'doughnut',
+    statusData.map(d => d.label),
+    [{ data: statusData.map(d => d.value), backgroundColor: COLORS }]
+  );
+  makeChart('chart-gender', 'doughnut',
+    genderData.map(d => d.label === 'M' ? 'Male' : 'Female'),
+    [{ data: genderData.map(d => d.value), backgroundColor: ['#3b82f6','#ec4899'] }]
+  );
+  makeChart('chart-grades', 'bar',
+    gradeData.map(d => d.label),
+    [{ label: 'Students', data: gradeData.map(d => d.value), backgroundColor: COLORS.slice(0,5) }]
+  );
+  makeChart('chart-payments', 'doughnut',
+    payData.map(d => d.label),
+    [{ data: payData.map(d => d.value), backgroundColor: ['#22c55e','#eab308','#94a3b8','#ef4444'] }]
+  );
+  makeChart('chart-research', 'bar',
+    researchData.map(d => d.label),
+    [{ label: 'Publications', data: researchData.map(d => d.value), backgroundColor: COLORS.slice(2) }]
+  );
+  makeChart('chart-faculty', 'bar',
+    facultyData.map(d => d.label.replace('Faculty of ','')),
+    [{ label: 'Students', data: facultyData.map(d => d.value), backgroundColor: COLORS }]
+  );
+}
+
+// ── Students ──
+async function loadStudents() {
+  const search = document.getElementById('student-search').value;
+  const status = document.getElementById('student-status-filter').value;
+  const data = await api(`/api/students?search=${encodeURIComponent(search)}&status=${status}`);
+  buildTable('students-table', [
+    { label: 'Code', key: 'student_code' },
+    { label: 'Name', render: r => `<a href="#" onclick="openStudent(${r.student_id});return false" style="color:var(--primary-light)">${r.first_name} ${r.last_name}</a>` },
+    { label: 'Gender', key: 'gender' },
+    { label: 'City', key: 'city' },
+    { label: 'Email', key: 'email' },
+    { label: 'GPA', render: r => `<strong>${num(r.gpa, 2)}</strong>` },
+    { label: 'Enrolled', key: 'enrollment_date' },
+    { label: 'Status', render: r => badge(r.status) },
+  ], data.data);
+}
+
+async function openStudent(id) {
+  const d = await api(`/api/students/${id}`);
+  const s = d.student;
+  const modal = document.getElementById('modal-content');
+  modal.innerHTML = `
+    <h2>${s.first_name} ${s.last_name} <span style="font-size:14px;color:var(--text2)">${s.student_code}</span></h2>
+    <div class="detail-grid">
+      <div><div class="dl">Gender</div><div class="dv">${s.gender || '-'}</div></div>
+      <div><div class="dl">Email</div><div class="dv">${s.email || '-'}</div></div>
+      <div><div class="dl">City</div><div class="dv">${s.city || '-'}, ${s.state || ''}</div></div>
+      <div><div class="dl">Status</div><div class="dv">${badge(s.status)}</div></div>
+      <div><div class="dl">Enrolled</div><div class="dv">${s.enrollment_date || '-'}</div></div>
+      <div><div class="dl">Country</div><div class="dv">${s.country || '-'}</div></div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab(this, 'tab-enrollments')">Enrollments (${d.enrollments.length})</button>
+      <button class="tab-btn" onclick="switchTab(this, 'tab-performance')">Performance (${d.performance.length})</button>
+      <button class="tab-btn" onclick="switchTab(this, 'tab-financial')">Financial (${d.financial.length})</button>
+    </div>
+    <div class="tab-content active" id="tab-enrollments">
+      <table style="font-size:12px"><thead><tr><th>Course</th><th>Name</th><th>Credits</th><th>Professor</th><th>Semester</th><th>Grade</th><th>Attendance</th><th>Status</th></tr></thead>
+      <tbody>${d.enrollments.map(e => `<tr><td>${e.course_code}</td><td>${e.course_name}</td><td>${e.credits}</td><td>${e.professor}</td><td>${e.semester_code}</td><td><strong>${num(e.final_grade,2)}</strong></td><td>${num(e.attendance_pct,1)}%</td><td>${badge(e.status)}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="tab-content" id="tab-performance">
+      <table style="font-size:12px"><thead><tr><th>Semester</th><th>GPA</th><th>Cumulative GPA</th><th>Credits Taken</th><th>Credits Passed</th><th>Courses</th><th>Passed</th></tr></thead>
+      <tbody>${d.performance.map(p => `<tr><td>${p.semester_code}</td><td><strong>${num(p.gpa,2)}</strong></td><td>${num(p.cumulative_gpa,2)}</td><td>${p.credits_taken}</td><td>${p.credits_passed}</td><td>${p.courses_taken}</td><td>${p.courses_passed}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="tab-content" id="tab-financial">
+      <table style="font-size:12px"><thead><tr><th>Semester</th><th>Tuition</th><th>Scholarship</th><th>Discount</th><th>Paid</th><th>Balance</th><th>Method</th><th>Status</th></tr></thead>
+      <tbody>${d.financial.map(f => `<tr><td>${f.semester_code}</td><td>${money(f.tuition_amount)}</td><td>${money(f.scholarship)}</td><td>${money(f.discount)}</td><td>${money(f.amount_paid)}</td><td>${money(f.balance)}</td><td>${f.payment_method || '-'}</td><td>${badge(f.payment_status)}</td></tr>`).join('')}</tbody></table>
+    </div>
+  `;
+  document.getElementById('student-modal').classList.add('open');
+}
+function closeModal() { document.getElementById('student-modal').classList.remove('open'); }
+document.getElementById('student-modal').addEventListener('click', e => { if (e.target.classList.contains('modal-overlay')) closeModal(); });
+function switchTab(btn, tabId) {
+  btn.closest('.modal').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.closest('.modal').querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
+// ── Professors ──
+async function loadProfessors() {
+  const data = await api('/api/professors');
+  buildTable('professors-table', [
+    { label: 'Code', key: 'professor_code' },
+    { label: 'Name', render: r => `${r.first_name} ${r.last_name}` },
+    { label: 'Title', key: 'title' },
+    { label: 'Email', key: 'email' },
+    { label: 'Contract', key: 'contract_type' },
+    { label: 'Hired', key: 'hire_date' },
+    { label: 'Publications', render: r => `<strong>${num(r.total_publications)}</strong>` },
+    { label: 'Citations', render: r => num(r.total_citations) },
+    { label: 'Status', render: r => badge(r.status) },
+  ], data);
+}
+
+// ── Courses ──
+async function loadCourses() {
+  const data = await api('/api/courses');
+  buildTable('courses-table', [
+    { label: 'Code', key: 'course_code' },
+    { label: 'Name', key: 'course_name' },
+    { label: 'Credits', key: 'credits' },
+    { label: 'Type', key: 'course_type' },
+    { label: 'Department', key: 'department_name' },
+    { label: 'Faculty', key: 'faculty' },
+    { label: 'Enrollments', render: r => num(r.total_enrollments) },
+    { label: 'Avg Grade', render: r => `<strong>${num(r.avg_grade, 2)}</strong>` },
+    { label: 'Pass Rate', render: r => `${num(r.pass_rate, 1)}%` },
+  ], data);
+}
+
+// ── Enrollments ──
+async function loadSemesters() {
+  const data = await api('/api/semesters');
+  const sel = document.getElementById('enr-semester');
+  data.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.semester_code; opt.textContent = s.semester_code + (s.is_current ? ' (current)' : '');
+    sel.appendChild(opt);
+  });
+}
+async function loadEnrollments() {
+  const semester = document.getElementById('enr-semester').value;
+  const status = document.getElementById('enr-status').value;
+  const data = await api(`/api/enrollments?semester=${semester}&status=${status}`);
+  buildTable('enrollments-table', [
+    { label: 'Student', render: r => `${r.student_code} - ${r.student_name}` },
+    { label: 'Course', render: r => `${r.course_code} - ${r.course_name}` },
+    { label: 'Department', key: 'department_name' },
+    { label: 'Professor', key: 'professor_name' },
+    { label: 'Semester', key: 'semester_code' },
+    { label: 'Grade', render: r => `<strong>${num(r.final_grade, 2)}</strong>` },
+    { label: 'Attendance', render: r => `${num(r.attendance_pct, 1)}%` },
+    { label: 'Status', render: r => badge(r.status) },
+  ], data);
+}
+
+// ── Financial ──
+async function loadFinancial() {
+  const data = await api('/api/financial');
+  buildTable('financial-table', [
+    { label: 'Semester', key: 'semester_code' },
+    { label: 'Program', key: 'program_name' },
+    { label: 'Records', render: r => num(r.total_records) },
+    { label: 'Total Tuition', render: r => money(r.total_tuition) },
+    { label: 'Scholarships', render: r => money(r.total_scholarships) },
+    { label: 'Discounts', render: r => money(r.total_discounts) },
+    { label: 'Collected', render: r => money(r.total_collected) },
+    { label: 'Outstanding', render: r => `<span style="color:var(--red)">${money(r.total_outstanding)}</span>` },
+    { label: 'Paid', key: 'fully_paid' },
+    { label: 'Partial', key: 'partial' },
+    { label: 'Pending', key: 'pending' },
+  ], data);
+}
+
+// ── Research ──
+async function loadResearch() {
+  const data = await api('/api/research');
+  buildTable('research-table', [
+    { label: 'Professor', key: 'professor_name' },
+    { label: 'Title', key: 'title' },
+    { label: 'Department', key: 'department_name' },
+    { label: 'Faculty', key: 'faculty' },
+    { label: 'Semester', key: 'semester_code' },
+    { label: 'Publications', render: r => `<strong>${r.publications}</strong>` },
+    { label: 'Citations', render: r => num(r.citations) },
+    { label: 'Active Projects', key: 'projects_active' },
+    { label: 'Funding', render: r => money(r.funding_amount) },
+    { label: 'Type', key: 'research_type' },
+  ], data);
+}
+
+// ── SQL Explorer ──
+function setSQL(sql) { document.getElementById('sql-input').value = sql; }
+async function runSQL() {
+  const sql = document.getElementById('sql-input').value.trim();
+  const infoEl = document.getElementById('sql-info');
+  const resultEl = document.getElementById('sql-result');
+  if (!sql) return;
+  infoEl.textContent = 'Running...';
+  resultEl.innerHTML = '';
+  const t0 = performance.now();
+  const data = await apiPost('/api/query', { sql });
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+  if (data.error) {
+    resultEl.innerHTML = `<div class="sql-error">${data.error}</div>`;
+    infoEl.textContent = '';
+    return;
+  }
+  infoEl.textContent = `${data.count} rows in ${elapsed}s`;
+  if (!data.rows.length) { resultEl.innerHTML = '<p style="color:var(--text2);margin-top:12px">No results</p>'; return; }
+  let html = '<div class="table-card"><div class="table-wrap"><table><thead><tr>';
+  data.columns.forEach(c => html += `<th>${c}</th>`);
+  html += '</tr></thead><tbody>';
+  data.rows.forEach(r => {
+    html += '<tr>';
+    data.columns.forEach(c => {
+      let v = r[c]; if (v === null) v = '<span style="color:var(--text2)">NULL</span>';
+      html += `<td>${v}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table></div></div>';
+  resultEl.innerHTML = html;
+}
+document.getElementById('sql-input').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runSQL(); }
+});
+
+// ── Initial load ──
+loadDashboard();
+</script>
+</body>
+</html>
